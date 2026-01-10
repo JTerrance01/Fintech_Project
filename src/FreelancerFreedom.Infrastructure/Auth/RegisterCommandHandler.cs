@@ -27,7 +27,8 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, AuthRespo
         var existingUser = await _userManager.FindByEmailAsync(request.Email);
         if (existingUser != null)
         {
-            throw new InvalidOperationException("A user with this email already exists.");
+            // Use generic message to prevent user enumeration
+            throw new InvalidOperationException("Unable to create account. Please check your information and try again.");
         }
 
         var user = new ApplicationUser
@@ -49,7 +50,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, AuthRespo
         }
 
         var token = _jwtService.GenerateToken(user.Id, user.Email!, user.FirstName);
-        var refreshToken = _jwtService.GenerateRefreshToken();
+        var refreshToken = await _jwtService.CreateRefreshTokenAsync(user.Id);
 
         return new AuthResponse(
             UserId: user.Id,
@@ -57,7 +58,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, AuthRespo
             FirstName: user.FirstName,
             LastName: user.LastName,
             Token: token,
-            RefreshToken: refreshToken,
+            RefreshToken: refreshToken.Token,
             ExpiresAt: DateTime.UtcNow.AddMinutes(15));
     }
 }

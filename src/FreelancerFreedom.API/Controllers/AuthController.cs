@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using FreelancerFreedom.API.Middleware;
 using FreelancerFreedom.Application.Auth.Commands;
 using FreelancerFreedom.Application.Auth.DTOs;
 using MediatR;
@@ -46,6 +47,19 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Refresh access token using refresh token
+    /// </summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AuthResponse>> RefreshToken([FromBody] RefreshTokenRequest request)
+    {
+        var result = await _mediator.Send(new RefreshTokenCommand(request));
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Get current user info
     /// </summary>
     [HttpGet("me")]
@@ -68,5 +82,3 @@ public class AuthController : ControllerBase
 }
 
 public record UserInfo(Guid UserId, string Email, string FirstName);
-public record ErrorResponse(string Message, List<ErrorDetail>? Errors = null);
-public record ErrorDetail(string Field, string Message);

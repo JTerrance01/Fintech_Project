@@ -49,7 +49,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResponse>
         await _userManager.UpdateAsync(user);
 
         var token = _jwtService.GenerateToken(user.Id, user.Email!, user.FirstName);
-        var refreshToken = _jwtService.GenerateRefreshToken();
+        var refreshToken = await _jwtService.CreateRefreshTokenAsync(user.Id);
 
         return new AuthResponse(
             UserId: user.Id,
@@ -57,7 +57,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResponse>
             FirstName: user.FirstName,
             LastName: user.LastName,
             Token: token,
-            RefreshToken: refreshToken,
+            RefreshToken: refreshToken.Token,
             ExpiresAt: DateTime.UtcNow.AddMinutes(15));
     }
 }
