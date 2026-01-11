@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { GlobalTimer } from './GlobalTimer';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -9,6 +10,7 @@ const navigation = [
   { name: 'Dashboard', href: '/dashboard' },
   { name: 'Clients', href: '/clients' },
   { name: 'Invoices', href: '/invoices' },
+  { name: 'Time Tracking', href: '/time-entries' },
 ];
 
 export function Layout({ children }: LayoutProps) {
@@ -42,6 +44,7 @@ export function Layout({ children }: LayoutProps) {
               </div>
             </div>
             <div className="flex items-center space-x-4">
+              <GlobalTimer />
               <span className="text-sm text-gray-700">
                 Welcome, {user?.firstName}
               </span>
