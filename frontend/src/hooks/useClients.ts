@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { clientsService } from '../services/clients';
 import type { CreateClientRequest, UpdateClientRequest } from '../types/client';
 
@@ -32,6 +33,10 @@ export function useCreateClient() {
     mutationFn: (data: CreateClientRequest) => clientsService.createClient(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: clientKeys.lists() });
+      toast.success('Client created successfully');
+    },
+    onError: () => {
+      toast.error('Failed to create client. Please try again.');
     },
   });
 }
@@ -45,6 +50,10 @@ export function useUpdateClient() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: clientKeys.lists() });
       queryClient.invalidateQueries({ queryKey: clientKeys.detail(id) });
+      toast.success('Client updated successfully');
+    },
+    onError: () => {
+      toast.error('Failed to update client. Please try again.');
     },
   });
 }
@@ -56,6 +65,10 @@ export function useDeleteClient() {
     mutationFn: (id: string) => clientsService.deleteClient(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: clientKeys.lists() });
+      toast.success('Client deleted successfully');
+    },
+    onError: () => {
+      toast.error('Failed to delete client. Please try again.');
     },
   });
 }

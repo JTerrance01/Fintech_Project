@@ -9,12 +9,8 @@ export function CreateClient() {
   const createClient = useCreateClient();
 
   const handleSubmit = async (data: CreateClientRequest) => {
-    try {
-      await createClient.mutateAsync(data);
-      navigate('/clients');
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create client');
-    }
+    await createClient.mutateAsync(data);
+    navigate('/clients');
   };
 
   return (

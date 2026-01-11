@@ -11,12 +11,8 @@ export function EditClient() {
   const updateClient = useUpdateClient();
 
   const handleSubmit = async (data: UpdateClientRequest) => {
-    try {
-      await updateClient.mutateAsync({ id: id!, data });
-      navigate('/clients');
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update client');
-    }
+    await updateClient.mutateAsync({ id: id!, data });
+    navigate('/clients');
   };
 
   if (isLoading) {

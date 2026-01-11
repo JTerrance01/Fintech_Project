@@ -11,12 +11,8 @@ export function CreateInvoice() {
   const createInvoice = useCreateInvoice();
 
   const handleSubmit = async (data: CreateInvoiceRequest) => {
-    try {
-      await createInvoice.mutateAsync(data);
-      navigate('/invoices');
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create invoice');
-    }
+    await createInvoice.mutateAsync(data);
+    navigate('/invoices');
   };
 
   if (clientsLoading) {

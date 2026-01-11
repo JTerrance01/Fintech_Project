@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { invoicesService } from '../services/invoices';
 import type {
   CreateInvoiceRequest,
@@ -37,6 +38,10 @@ export function useCreateInvoice() {
     mutationFn: (data: CreateInvoiceRequest) => invoicesService.createInvoice(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.lists() });
+      toast.success('Invoice created successfully');
+    },
+    onError: () => {
+      toast.error('Failed to create invoice. Please try again.');
     },
   });
 }
@@ -50,6 +55,10 @@ export function useUpdateInvoice() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.lists() });
       queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(id) });
+      toast.success('Invoice updated successfully');
+    },
+    onError: () => {
+      toast.error('Failed to update invoice. Please try again.');
     },
   });
 }
@@ -61,6 +70,10 @@ export function useDeleteInvoice() {
     mutationFn: (id: string) => invoicesService.deleteInvoice(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.lists() });
+      toast.success('Invoice deleted successfully');
+    },
+    onError: () => {
+      toast.error('Failed to delete invoice. Please try again.');
     },
   });
 }
@@ -92,11 +105,12 @@ export function useUpdateInvoiceStatus() {
       // Return context with the previous value
       return { previousInvoices };
     },
-    // If the mutation fails, roll back to the previous value
-    onError: (_err, _variables, context) => {
+    // If the mutation fails, roll back to the previous value and show toast
+    onError: (_err, { status }, context) => {
       if (context?.previousInvoices) {
         queryClient.setQueryData(invoiceKeys.list(), context.previousInvoices);
       }
+      toast.error(`Failed to update invoice status to ${status}. Please try again.`);
     },
     // Always refetch after error or success to ensure we have fresh data
     onSettled: () => {

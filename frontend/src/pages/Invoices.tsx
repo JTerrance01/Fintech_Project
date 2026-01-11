@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Layout } from '../components/Layout';
 import { useInvoices, useDeleteInvoice, useUpdateInvoiceStatus } from '../hooks/useInvoices';
 import type { InvoiceSummary, InvoiceStatus } from '../types/invoice';
@@ -17,10 +18,11 @@ export function Invoices() {
   const deleteInvoice = useDeleteInvoice();
   const updateStatus = useUpdateInvoiceStatus();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const handleDelete = async (invoice: InvoiceSummary) => {
     if (invoice.status !== 'Draft') {
-      alert('Only draft invoices can be deleted');
+      toast.error('Only draft invoices can be deleted');
       return;
     }
 
@@ -31,26 +33,28 @@ export function Invoices() {
     setDeletingId(invoice.id);
     try {
       await deleteInvoice.mutateAsync(invoice.id);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to delete invoice');
     } finally {
       setDeletingId(null);
     }
   };
 
   const handleMarkAsSent = async (invoice: InvoiceSummary) => {
+    setUpdatingId(invoice.id);
     try {
       await updateStatus.mutateAsync({ id: invoice.id, status: 'Sent' });
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update invoice status');
+      toast.success('Invoice marked as sent');
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   const handleMarkAsPaid = async (invoice: InvoiceSummary) => {
+    setUpdatingId(invoice.id);
     try {
       await updateStatus.mutateAsync({ id: invoice.id, status: 'Paid' });
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to mark invoice as paid');
+      toast.success('Invoice marked as paid');
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -176,9 +180,10 @@ export function Invoices() {
                       <>
                         <button
                           onClick={() => handleMarkAsSent(invoice)}
-                          className="text-blue-600 hover:text-blue-900"
+                          disabled={updatingId === invoice.id}
+                          className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
                         >
-                          Send
+                          {updatingId === invoice.id ? 'Sending...' : 'Send'}
                         </button>
                         <Link
                           to={`/invoices/${invoice.id}/edit`}
@@ -198,9 +203,10 @@ export function Invoices() {
                     {invoice.status === 'Sent' && (
                       <button
                         onClick={() => handleMarkAsPaid(invoice)}
-                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+                        disabled={updatingId === invoice.id}
+                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
                       >
-                        Mark as Paid
+                        {updatingId === invoice.id ? 'Updating...' : 'Mark as Paid'}
                       </button>
                     )}
                     {invoice.status === 'Paid' && (

@@ -113,52 +113,93 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
             .FirstOrDefaultAsync(c => c.Id == request.ClientId, cancellationToken)
             ?? throw new NotFoundException("Client", request.ClientId);
 
-        // Generate invoice number
-        var invoiceNumber = await GenerateInvoiceNumber(tenantId, cancellationToken);
-
-        var invoice = new Invoice
+        // Retry loop to handle concurrent invoice creation (unique constraint on TenantId+InvoiceNumber)
+        const int maxRetries = 3;
+        for (int attempt = 0; attempt < maxRetries; attempt++)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            InvoiceNumber = invoiceNumber,
-            Status = InvoiceStatus.Draft,
-            ClientId = request.ClientId,
-            IssueDate = request.IssueDate,
-            DueDate = request.DueDate,
-            Notes = request.Notes,
-            TaxRate = request.TaxRate
-        };
-
-        foreach (var lineItem in request.LineItems)
-        {
-            invoice.LineItems.Add(new InvoiceLineItem
+            try
             {
-                Id = Guid.NewGuid(),
-                InvoiceId = invoice.Id,
-                Description = lineItem.Description,
-                Quantity = lineItem.Quantity,
-                Rate = lineItem.Rate
-            });
+                // Generate invoice number inside retry loop
+                var invoiceNumber = await GenerateInvoiceNumber(tenantId, cancellationToken);
+
+                var invoice = new Invoice
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    InvoiceNumber = invoiceNumber,
+                    Status = InvoiceStatus.Draft,
+                    ClientId = request.ClientId,
+                    IssueDate = request.IssueDate,
+                    DueDate = request.DueDate,
+                    Notes = request.Notes,
+                    TaxRate = request.TaxRate
+                };
+
+                foreach (var lineItem in request.LineItems)
+                {
+                    invoice.LineItems.Add(new InvoiceLineItem
+                    {
+                        Id = Guid.NewGuid(),
+                        InvoiceId = invoice.Id,
+                        Description = lineItem.Description,
+                        Quantity = lineItem.Quantity,
+                        Rate = lineItem.Rate
+                    });
+                }
+
+                _context.Invoices.Add(invoice);
+                await _context.SaveChangesAsync(cancellationToken);
+
+                // Reload with client info
+                await _context.Entry(invoice).Reference(i => i.Client).LoadAsync(cancellationToken);
+
+                return MapToDto(invoice);
+            }
+            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex) && attempt < maxRetries - 1)
+            {
+                // Clear the change tracker to remove the failed entity
+                _context.ChangeTracker.Clear();
+                // Retry with a new invoice number
+                continue;
+            }
         }
 
-        _context.Invoices.Add(invoice);
-        await _context.SaveChangesAsync(cancellationToken);
+        throw new DomainException("Failed to generate unique invoice number. Please try again.");
+    }
 
-        // Reload with client info
-        await _context.Entry(invoice).Reference(i => i.Client).LoadAsync(cancellationToken);
-
-        return MapToDto(invoice);
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    {
+        // Check for unique constraint violation in the exception
+        var message = ex.InnerException?.Message ?? ex.Message;
+        return message.Contains("unique", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("23505"); // PostgreSQL unique violation code
     }
 
     private async Task<string> GenerateInvoiceNumber(Guid tenantId, CancellationToken cancellationToken)
     {
         var year = DateTime.UtcNow.Year;
-        var count = await _context.Invoices
-            .IgnoreQueryFilters()
-            .Where(i => i.TenantId == tenantId && i.CreatedAt.Year == year)
-            .CountAsync(cancellationToken);
 
-        return $"INV-{year}-{(count + 1):D3}";
+        // Get the highest existing invoice number for this tenant and year
+        var maxNumber = await _context.Invoices
+            .IgnoreQueryFilters()
+            .Where(i => i.TenantId == tenantId && i.InvoiceNumber.StartsWith($"INV-{year}-"))
+            .Select(i => i.InvoiceNumber)
+            .OrderByDescending(n => n)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        int nextNumber = 1;
+        if (maxNumber != null)
+        {
+            // Parse the number from the existing invoice number (e.g., "INV-2024-001" -> 1)
+            var parts = maxNumber.Split('-');
+            if (parts.Length == 3 && int.TryParse(parts[2], out var currentNumber))
+            {
+                nextNumber = currentNumber + 1;
+            }
+        }
+
+        return $"INV-{year}-{nextNumber:D3}";
     }
 
     private static InvoiceDto MapToDto(Invoice invoice)

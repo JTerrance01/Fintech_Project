@@ -13,12 +13,8 @@ export function EditInvoice() {
   const updateInvoice = useUpdateInvoice();
 
   const handleSubmit = async (data: UpdateInvoiceRequest) => {
-    try {
-      await updateInvoice.mutateAsync({ id: id!, data });
-      navigate('/invoices');
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update invoice');
-    }
+    await updateInvoice.mutateAsync({ id: id!, data });
+    navigate('/invoices');
   };
 
   if (invoiceLoading || clientsLoading) {
