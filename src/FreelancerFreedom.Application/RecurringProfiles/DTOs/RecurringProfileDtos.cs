@@ -44,7 +44,6 @@ public record UpdateRecurringProfileRequest(
     string Description,
     decimal Amount,
     RecurringInterval Interval,
-    DateTime StartDate,
     DateTime? EndDate,
     Guid ClientId);
 

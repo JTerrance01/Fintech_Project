@@ -1,5 +1,6 @@
 using FreelancerFreedom.Application.Payments.Commands;
 using FreelancerFreedom.Application.Payments.DTOs;
+using FreelancerFreedom.Core.Exceptions;
 using FreelancerFreedom.Core.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -83,11 +84,23 @@ public class WebhooksController : ControllerBase
                     break;
             }
         }
+        catch (NotFoundException ex)
+        {
+            // Invoice not found - no point in retrying
+            _logger.LogWarning(ex, "Resource not found for Stripe event {EventId}", stripeEvent.Id);
+            return Ok();
+        }
+        catch (DomainException ex)
+        {
+            // Domain/business errors - don't retry
+            _logger.LogWarning(ex, "Domain error processing Stripe event {EventId}", stripeEvent.Id);
+            return Ok();
+        }
         catch (Exception ex)
         {
+            // Transient errors - let Stripe retry
             _logger.LogError(ex, "Error processing Stripe event {EventId}", stripeEvent.Id);
-            // Return 200 to prevent Stripe from retrying - log the error for investigation
-            return Ok();
+            return StatusCode(500);
         }
 
         return Ok();
@@ -117,25 +130,14 @@ public class WebhooksController : ControllerBase
         decimal stripeFee = 0;
         string? receiptUrl = null;
 
-        // Get fee information from balance transaction
+        // Get charge details (fee info and receipt URL) in a single call
         if (!string.IsNullOrEmpty(chargeId))
         {
-            var balanceTransaction = await _stripeService.GetBalanceTransactionAsync(chargeId);
-            if (balanceTransaction != null)
+            var chargeDetails = await _stripeService.GetChargeDetailsAsync(chargeId);
+            if (chargeDetails != null)
             {
-                stripeFee = balanceTransaction.Fee;
-            }
-
-            // Try to get receipt URL from charge
-            try
-            {
-                var chargeService = new ChargeService();
-                var charge = await chargeService.GetAsync(chargeId);
-                receiptUrl = charge.ReceiptUrl;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not get receipt URL for charge {ChargeId}", chargeId);
+                stripeFee = chargeDetails.Fee;
+                receiptUrl = chargeDetails.ReceiptUrl;
             }
         }
 

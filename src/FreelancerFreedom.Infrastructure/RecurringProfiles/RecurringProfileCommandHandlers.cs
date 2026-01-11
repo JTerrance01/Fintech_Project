@@ -211,13 +211,13 @@ public class UpdateRecurringProfileCommandHandler : IRequestHandler<UpdateRecurr
         profile.Description = request.Description;
         profile.Amount = request.Amount;
         profile.Interval = request.Interval;
-        profile.StartDate = request.StartDate;
+        // Note: StartDate is immutable after creation
         profile.EndDate = request.EndDate;
         profile.ClientId = request.ClientId;
         profile.UpdatedAt = DateTime.UtcNow;
 
-        // Recalculate next run date if start date or interval changed
-        profile.NextRunDate = CalculateNextRunDate(request.StartDate, request.Interval, profile.LastRunDate);
+        // Recalculate next run date if interval changed (StartDate stays the same)
+        profile.NextRunDate = CalculateNextRunDate(profile.StartDate, request.Interval, profile.LastRunDate);
 
         await _context.SaveChangesAsync(cancellationToken);
 

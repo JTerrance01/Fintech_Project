@@ -8,9 +8,9 @@ public interface IStripeService
     Task<PaymentIntentResult> CreatePaymentIntentAsync(Guid invoiceId, decimal amount, string currency = "usd");
 
     /// <summary>
-    /// Get balance transaction details to extract fee information
+    /// Get charge details including balance transaction and receipt URL
     /// </summary>
-    Task<BalanceTransactionResult?> GetBalanceTransactionAsync(string chargeId);
+    Task<ChargeDetailsResult?> GetChargeDetailsAsync(string chargeId);
 }
 
 public record PaymentIntentResult(
@@ -18,8 +18,9 @@ public record PaymentIntentResult(
     string ClientSecret,
     string Status);
 
-public record BalanceTransactionResult(
+public record ChargeDetailsResult(
     decimal GrossAmount,
     decimal Fee,
     decimal NetAmount,
-    string Currency);
+    string Currency,
+    string? ReceiptUrl);

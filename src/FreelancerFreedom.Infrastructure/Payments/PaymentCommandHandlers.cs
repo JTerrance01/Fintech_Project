@@ -108,12 +108,29 @@ public class RecordPaymentCommandHandler : IRequestHandler<RecordPaymentCommand,
             .FirstOrDefaultAsync(i => i.Id == request.InvoiceId, cancellationToken)
             ?? throw new NotFoundException("Invoice", request.InvoiceId);
 
-        // Check for existing payment
+        // Check for existing payment (by both InvoiceId and PaymentIntentId for idempotency)
         var existingPayment = await _context.Payments
-            .FirstOrDefaultAsync(p => p.InvoiceId == request.InvoiceId, cancellationToken);
+            .FirstOrDefaultAsync(p =>
+                p.InvoiceId == request.InvoiceId ||
+                p.StripePaymentIntentId == request.PaymentIntentId,
+                cancellationToken);
 
         if (existingPayment != null)
         {
+            // If same PaymentIntent, this is a webhook retry - return existing payment
+            if (existingPayment.StripePaymentIntentId == request.PaymentIntentId)
+            {
+                return new PaymentDto(
+                    existingPayment.Id,
+                    existingPayment.InvoiceId,
+                    existingPayment.StripePaymentIntentId,
+                    existingPayment.StripeChargeId,
+                    existingPayment.GrossAmount,
+                    existingPayment.StripeFee,
+                    existingPayment.NetAmount,
+                    existingPayment.PaidAt,
+                    existingPayment.ReceiptUrl);
+            }
             throw new DomainException("Payment already recorded for this invoice.");
         }
 

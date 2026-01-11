@@ -52,12 +52,7 @@ public class UpdateRecurringProfileRequestValidator : AbstractValidator<UpdateRe
         RuleFor(x => x.Interval)
             .IsInEnum().WithMessage("Invalid interval");
 
-        RuleFor(x => x.StartDate)
-            .NotEmpty().WithMessage("Start date is required");
-
-        RuleFor(x => x.EndDate)
-            .GreaterThan(x => x.StartDate).WithMessage("End date must be after start date")
-            .When(x => x.EndDate.HasValue);
+        // Note: StartDate is not included in update request as it cannot be changed after creation
 
         RuleFor(x => x.ClientId)
             .NotEmpty().WithMessage("Client is required");

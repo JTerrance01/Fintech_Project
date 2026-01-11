@@ -24,6 +24,8 @@ export interface RecurringProfile {
 export interface RecurringProfileListResponse {
   profiles: RecurringProfile[];
   totalCount: number;
+  activeCount: number;
+  totalMRR: number;
 }
 
 export interface CreateRecurringProfileRequest {
@@ -43,6 +45,7 @@ export interface UpdateRecurringProfileRequest {
   interval: RecurringInterval;
   endDate?: string;
   clientId: string;
+  // Note: startDate is not included as it cannot be changed after creation
 }
 
 export interface UpdateRecurringProfileStatusRequest {

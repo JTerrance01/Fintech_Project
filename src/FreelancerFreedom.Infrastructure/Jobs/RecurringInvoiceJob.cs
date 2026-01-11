@@ -3,6 +3,7 @@ using FreelancerFreedom.Core.Enums;
 using FreelancerFreedom.Core.Interfaces;
 using FreelancerFreedom.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace FreelancerFreedom.Infrastructure.Jobs;
@@ -18,17 +19,20 @@ public class RecurringInvoiceJob : IRecurringInvoiceJob
     private readonly IPdfService _pdfService;
     private readonly IEmailService _emailService;
     private readonly ILogger<RecurringInvoiceJob> _logger;
+    private readonly string _baseUrl;
 
     public RecurringInvoiceJob(
         ApplicationDbContext context,
         IPdfService pdfService,
         IEmailService emailService,
-        ILogger<RecurringInvoiceJob> logger)
+        ILogger<RecurringInvoiceJob> logger,
+        IConfiguration configuration)
     {
         _context = context;
         _pdfService = pdfService;
         _emailService = emailService;
         _logger = logger;
+        _baseUrl = configuration["Application:BaseUrl"] ?? "https://localhost:5001";
     }
 
     public async Task ProcessDueRecurringProfilesAsync(CancellationToken cancellationToken = default)
@@ -125,7 +129,7 @@ public class RecurringInvoiceJob : IRecurringInvoiceJob
 
             // Build email content
             var subject = $"Invoice {invoiceNumber} from Recurring Profile";
-            var publicLink = $"https://yourdomain.com/invoice/{invoice.PublicGuid}"; // TODO: Get from config
+            var publicLink = $"{_baseUrl}/pay/{invoice.PublicGuid}";
             var htmlBody = $@"
                 <html>
                 <body>
