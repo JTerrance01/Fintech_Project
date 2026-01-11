@@ -12,6 +12,7 @@ import { EditClient } from './pages/EditClient';
 import { Invoices } from './pages/Invoices';
 import { CreateInvoice } from './pages/CreateInvoice';
 import { EditInvoice } from './pages/EditInvoice';
+import { PublicInvoice } from './pages/PublicInvoice';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -87,6 +88,8 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {/* Public routes (no auth required) */}
+            <Route path="/pay/:publicGuid" element={<PublicInvoice />} />
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </BrowserRouter>

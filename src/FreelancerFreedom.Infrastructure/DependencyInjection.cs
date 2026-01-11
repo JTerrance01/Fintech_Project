@@ -1,7 +1,9 @@
 using FreelancerFreedom.Application.Common.Interfaces;
 using FreelancerFreedom.Core.Interfaces;
 using FreelancerFreedom.Infrastructure.Data;
+using FreelancerFreedom.Infrastructure.Email;
 using FreelancerFreedom.Infrastructure.Identity;
+using FreelancerFreedom.Infrastructure.Pdf;
 using FreelancerFreedom.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +40,18 @@ public static class DependencyInjection
         // Services
         services.AddScoped<ICurrentTenantService, CurrentTenantService>();
         services.AddScoped<IJwtService, JwtService>();
+        services.AddScoped<IPdfService, InvoicePdfService>();
+
+        // Email service - use DevEmailService in development, EmailService in production
+        services.Configure<EmailSettings>(configuration.GetSection("Email"));
+        if (configuration.GetValue<bool>("Email:UseDevelopmentService"))
+        {
+            services.AddScoped<IEmailService, DevEmailService>();
+        }
+        else
+        {
+            services.AddScoped<IEmailService, EmailService>();
+        }
 
         // Register MediatR handlers from this assembly
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));

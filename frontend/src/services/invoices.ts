@@ -36,4 +36,13 @@ export const invoicesService = {
   async deleteInvoice(id: string): Promise<void> {
     await api.delete(`/invoices/${id}`);
   },
+
+  async sendInvoice(id: string): Promise<Invoice> {
+    const response = await api.post<Invoice>(`/invoices/${id}/send`);
+    return response.data;
+  },
+
+  getInvoicePdfUrl(id: string): string {
+    return `${api.defaults.baseURL}/invoices/${id}/pdf`;
+  },
 };

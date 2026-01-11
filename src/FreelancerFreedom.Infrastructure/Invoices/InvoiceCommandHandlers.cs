@@ -368,3 +368,102 @@ public class DeleteInvoiceCommandHandler : IRequestHandler<DeleteInvoiceCommand,
         return true;
     }
 }
+
+public class SendInvoiceCommandHandler : IRequestHandler<SendInvoiceCommand, InvoiceDto>
+{
+    private readonly ApplicationDbContext _context;
+    private readonly IPdfService _pdfService;
+    private readonly IEmailService _emailService;
+
+    public SendInvoiceCommandHandler(
+        ApplicationDbContext context,
+        IPdfService pdfService,
+        IEmailService emailService)
+    {
+        _context = context;
+        _pdfService = pdfService;
+        _emailService = emailService;
+    }
+
+    public async Task<InvoiceDto> Handle(SendInvoiceCommand command, CancellationToken cancellationToken)
+    {
+        var invoice = await _context.Invoices
+            .Include(i => i.Client)
+            .Include(i => i.LineItems)
+            .FirstOrDefaultAsync(i => i.Id == command.Id, cancellationToken)
+            ?? throw new NotFoundException("Invoice", command.Id);
+
+        // Only allow sending Draft or resending Sent invoices
+        if (invoice.Status != InvoiceStatus.Draft && invoice.Status != InvoiceStatus.Sent)
+        {
+            throw new DomainException("Only draft or sent invoices can be sent");
+        }
+
+        // Generate PDF
+        var pdfBytes = await _pdfService.GenerateInvoicePdfAsync(invoice.Id, cancellationToken);
+
+        // Generate public link
+        var publicLink = $"/pay/{invoice.PublicGuid}";
+
+        // Compose email
+        var subject = $"Invoice {invoice.InvoiceNumber} from Freelancer Freedom";
+        var htmlBody = $@"
+            <html>
+            <body style='font-family: Arial, sans-serif;'>
+                <h2>Invoice {invoice.InvoiceNumber}</h2>
+                <p>Dear {invoice.Client.Name},</p>
+                <p>Please find attached your invoice for <strong>{invoice.Total:C}</strong>.</p>
+                <p>
+                    <strong>Issue Date:</strong> {invoice.IssueDate:MMMM dd, yyyy}<br/>
+                    {(invoice.DueDate.HasValue ? $"<strong>Due Date:</strong> {invoice.DueDate:MMMM dd, yyyy}" : "")}
+                </p>
+                <p>You can view and pay this invoice online by clicking the link below:</p>
+                <p><a href='{publicLink}' style='background-color: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;'>View Invoice</a></p>
+                <p>Thank you for your business!</p>
+            </body>
+            </html>";
+
+        // Send email
+        await _emailService.SendInvoiceEmailAsync(
+            invoice.Client.Email,
+            invoice.Client.Name,
+            subject,
+            htmlBody,
+            pdfBytes,
+            $"{invoice.InvoiceNumber}.pdf",
+            cancellationToken);
+
+        // Update status to Sent if it was Draft
+        if (invoice.Status == InvoiceStatus.Draft)
+        {
+            invoice.Status = InvoiceStatus.Sent;
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        return MapToDto(invoice);
+    }
+
+    private static InvoiceDto MapToDto(Invoice invoice)
+    {
+        var lineItems = invoice.LineItems
+            .Select(li => new InvoiceLineItemDto(li.Id, li.Description, li.Quantity, li.Rate, li.Total))
+            .ToList();
+
+        return new InvoiceDto(
+            invoice.Id,
+            invoice.InvoiceNumber,
+            invoice.Status,
+            invoice.IssueDate,
+            invoice.DueDate,
+            invoice.PaidDate,
+            invoice.Notes,
+            invoice.TaxRate,
+            invoice.Subtotal,
+            invoice.TaxAmount,
+            invoice.Total,
+            invoice.ClientId,
+            invoice.Client.Name,
+            invoice.CreatedAt,
+            lineItems);
+    }
+}

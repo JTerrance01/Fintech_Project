@@ -118,3 +118,18 @@ export function useUpdateInvoiceStatus() {
     },
   });
 }
+
+export function useSendInvoice() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => invoicesService.sendInvoice(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: invoiceKeys.lists() });
+      toast.success('Invoice sent successfully');
+    },
+    onError: () => {
+      toast.error('Failed to send invoice. Please try again.');
+    },
+  });
+}

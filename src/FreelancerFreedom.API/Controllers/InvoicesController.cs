@@ -1,5 +1,6 @@
 using FreelancerFreedom.Application.Invoices.Commands;
 using FreelancerFreedom.Application.Invoices.DTOs;
+using FreelancerFreedom.Core.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,10 +13,12 @@ namespace FreelancerFreedom.API.Controllers;
 public class InvoicesController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IPdfService _pdfService;
 
-    public InvoicesController(IMediator mediator)
+    public InvoicesController(IMediator mediator, IPdfService pdfService)
     {
         _mediator = mediator;
+        _pdfService = pdfService;
     }
 
     /// <summary>
@@ -103,6 +106,37 @@ public class InvoicesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new UpdateInvoiceStatusCommand(id, request), cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Generate and download invoice PDF
+    /// </summary>
+    [HttpGet("{id:guid}/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetInvoicePdf(Guid id, CancellationToken cancellationToken)
+    {
+        // Verify invoice exists for this tenant
+        var invoice = await _mediator.Send(new GetInvoiceByIdQuery(id), cancellationToken);
+        if (invoice == null)
+        {
+            return NotFound();
+        }
+
+        var pdfBytes = await _pdfService.GenerateInvoicePdfAsync(id, cancellationToken);
+        return File(pdfBytes, "application/pdf", $"{invoice.InvoiceNumber}.pdf");
+    }
+
+    /// <summary>
+    /// Send invoice via email with PDF attachment
+    /// </summary>
+    [HttpPost("{id:guid}/send")]
+    [ProducesResponseType(typeof(InvoiceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<InvoiceDto>> SendInvoice(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new SendInvoiceCommand(id), cancellationToken);
         return Ok(result);
     }
 }

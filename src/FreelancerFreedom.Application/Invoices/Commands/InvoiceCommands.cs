@@ -12,3 +12,5 @@ public record CreateInvoiceCommand(CreateInvoiceRequest Request) : IRequest<Invo
 public record UpdateInvoiceCommand(Guid Id, UpdateInvoiceRequest Request) : IRequest<InvoiceDto>;
 
 public record DeleteInvoiceCommand(Guid Id) : IRequest<bool>;
+
+public record SendInvoiceCommand(Guid Id) : IRequest<InvoiceDto>;

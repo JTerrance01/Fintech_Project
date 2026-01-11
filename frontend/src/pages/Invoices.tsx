@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Layout } from '../components/Layout';
-import { useInvoices, useDeleteInvoice, useUpdateInvoiceStatus } from '../hooks/useInvoices';
+import { useInvoices, useDeleteInvoice, useUpdateInvoiceStatus, useSendInvoice } from '../hooks/useInvoices';
+import { invoicesService } from '../services/invoices';
 import type { InvoiceSummary, InvoiceStatus } from '../types/invoice';
 
 const statusColors: Record<InvoiceStatus, string> = {
@@ -17,8 +18,10 @@ export function Invoices() {
   const { data, isLoading, error } = useInvoices();
   const deleteInvoice = useDeleteInvoice();
   const updateStatus = useUpdateInvoiceStatus();
+  const sendInvoice = useSendInvoice();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   const handleDelete = async (invoice: InvoiceSummary) => {
     if (invoice.status !== 'Draft') {
@@ -38,14 +41,17 @@ export function Invoices() {
     }
   };
 
-  const handleMarkAsSent = async (invoice: InvoiceSummary) => {
-    setUpdatingId(invoice.id);
+  const handleSendInvoice = async (invoice: InvoiceSummary) => {
+    setSendingId(invoice.id);
     try {
-      await updateStatus.mutateAsync({ id: invoice.id, status: 'Sent' });
-      toast.success('Invoice marked as sent');
+      await sendInvoice.mutateAsync(invoice.id);
     } finally {
-      setUpdatingId(null);
+      setSendingId(null);
     }
+  };
+
+  const handleDownloadPdf = (invoice: InvoiceSummary) => {
+    window.open(invoicesService.getInvoicePdfUrl(invoice.id), '_blank');
   };
 
   const handleMarkAsPaid = async (invoice: InvoiceSummary) => {
@@ -179,11 +185,11 @@ export function Invoices() {
                     {invoice.status === 'Draft' && (
                       <>
                         <button
-                          onClick={() => handleMarkAsSent(invoice)}
-                          disabled={updatingId === invoice.id}
+                          onClick={() => handleSendInvoice(invoice)}
+                          disabled={sendingId === invoice.id}
                           className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
                         >
-                          {updatingId === invoice.id ? 'Sending...' : 'Send'}
+                          {sendingId === invoice.id ? 'Sending...' : 'Send'}
                         </button>
                         <Link
                           to={`/invoices/${invoice.id}/edit`}
@@ -201,16 +207,34 @@ export function Invoices() {
                       </>
                     )}
                     {invoice.status === 'Sent' && (
-                      <button
-                        onClick={() => handleMarkAsPaid(invoice)}
-                        disabled={updatingId === invoice.id}
-                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
-                      >
-                        {updatingId === invoice.id ? 'Updating...' : 'Mark as Paid'}
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handleDownloadPdf(invoice)}
+                          className="text-gray-600 hover:text-gray-900"
+                          title="Download PDF"
+                        >
+                          PDF
+                        </button>
+                        <button
+                          onClick={() => handleMarkAsPaid(invoice)}
+                          disabled={updatingId === invoice.id}
+                          className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
+                        >
+                          {updatingId === invoice.id ? 'Updating...' : 'Mark as Paid'}
+                        </button>
+                      </>
                     )}
                     {invoice.status === 'Paid' && (
-                      <span className="text-green-600 text-xs">Paid</span>
+                      <>
+                        <button
+                          onClick={() => handleDownloadPdf(invoice)}
+                          className="text-gray-600 hover:text-gray-900"
+                          title="Download PDF"
+                        >
+                          PDF
+                        </button>
+                        <span className="text-green-600 text-xs">Paid</span>
+                      </>
                     )}
                   </td>
                 </tr>
