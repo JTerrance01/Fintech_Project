@@ -8,6 +8,8 @@ export interface DashboardMetrics {
   draftInvoices: number;
   sentInvoices: number;
   overdueInvoices: number;
+  totalFees: number;
+  netRevenue: number;
 }
 
 export interface RecentInvoice {

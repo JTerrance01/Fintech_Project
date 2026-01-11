@@ -4,6 +4,7 @@ using FreelancerFreedom.Core.Interfaces;
 using FreelancerFreedom.Infrastructure.Data;
 using FreelancerFreedom.Infrastructure.Email;
 using FreelancerFreedom.Infrastructure.Identity;
+using FreelancerFreedom.Infrastructure.Payments;
 using FreelancerFreedom.Infrastructure.Pdf;
 using FreelancerFreedom.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentTenantService, CurrentTenantService>();
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IPdfService, InvoicePdfService>();
+        services.AddSingleton<IStripeService, StripeService>();
 
         // App settings
         services.Configure<AppSettings>(configuration.GetSection("App"));

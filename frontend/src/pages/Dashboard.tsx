@@ -121,24 +121,59 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Summary Stats */}
-      <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
-        <div className="bg-white px-4 py-5 shadow rounded-lg overflow-hidden sm:p-6">
-          <dt className="text-sm font-medium text-gray-500 truncate">Total Clients</dt>
-          <dd className="mt-1 text-3xl font-semibold text-gray-900">
-            {isLoading ? '...' : data?.metrics.totalClients ?? 0}
-          </dd>
+      {/* Revenue Stats */}
+      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="bg-white overflow-hidden shadow rounded-lg">
+          <div className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <dt className="text-sm font-medium text-gray-500 truncate">Net Revenue</dt>
+                <dd className="mt-1 text-2xl font-semibold text-green-600">
+                  {isLoading ? '...' : formatCurrency(data?.metrics.netRevenue ?? 0)}
+                </dd>
+                <p className="mt-1 text-xs text-gray-500">After payment processing fees</p>
+              </div>
+              <div className="text-right">
+                <dt className="text-sm font-medium text-gray-500 truncate">Total Fees</dt>
+                <dd className="mt-1 text-lg font-medium text-red-500">
+                  -{isLoading ? '...' : formatCurrency(data?.metrics.totalFees ?? 0)}
+                </dd>
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="bg-white px-4 py-5 shadow rounded-lg overflow-hidden sm:p-6">
-          <dt className="text-sm font-medium text-gray-500 truncate">Total Invoices</dt>
-          <dd className="mt-1 text-3xl font-semibold text-gray-900">
-            {isLoading ? '...' : data?.metrics.totalInvoices ?? 0}
-          </dd>
+        <div className="bg-white overflow-hidden shadow rounded-lg">
+          <div className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <dt className="text-sm font-medium text-gray-500 truncate">Total Clients</dt>
+                <dd className="mt-1 text-2xl font-semibold text-gray-900">
+                  {isLoading ? '...' : data?.metrics.totalClients ?? 0}
+                </dd>
+              </div>
+              <div className="text-right">
+                <dt className="text-sm font-medium text-gray-500 truncate">Total Invoices</dt>
+                <dd className="mt-1 text-2xl font-semibold text-gray-900">
+                  {isLoading ? '...' : data?.metrics.totalInvoices ?? 0}
+                </dd>
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
+
+      {/* Invoice Stats */}
+      <div className="mt-4 grid grid-cols-3 gap-5">
         <div className="bg-white px-4 py-5 shadow rounded-lg overflow-hidden sm:p-6">
           <dt className="text-sm font-medium text-gray-500 truncate">Draft</dt>
           <dd className="mt-1 text-3xl font-semibold text-gray-900">
             {isLoading ? '...' : data?.metrics.draftInvoices ?? 0}
+          </dd>
+        </div>
+        <div className="bg-white px-4 py-5 shadow rounded-lg overflow-hidden sm:p-6">
+          <dt className="text-sm font-medium text-gray-500 truncate">Sent</dt>
+          <dd className="mt-1 text-3xl font-semibold text-blue-600">
+            {isLoading ? '...' : data?.metrics.sentInvoices ?? 0}
           </dd>
         </div>
         <div className="bg-white px-4 py-5 shadow rounded-lg overflow-hidden sm:p-6">

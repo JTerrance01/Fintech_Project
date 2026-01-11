@@ -9,7 +9,9 @@ public record DashboardMetricsDto(
     int TotalInvoices,
     int DraftInvoices,
     int SentInvoices,
-    int OverdueInvoices);
+    int OverdueInvoices,
+    decimal TotalFees,
+    decimal NetRevenue);
 
 public record RecentInvoiceDto(
     Guid Id,

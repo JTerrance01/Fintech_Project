@@ -1,6 +1,9 @@
+using FreelancerFreedom.Application.Payments.Commands;
+using FreelancerFreedom.Application.Payments.DTOs;
 using FreelancerFreedom.Core.Interfaces;
 using FreelancerFreedom.Infrastructure.Data;
 using FreelancerFreedom.Infrastructure.Identity;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -22,15 +25,18 @@ public class PublicController : ControllerBase
     private readonly ApplicationDbContext _context;
     private readonly IPdfService _pdfService;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IMediator _mediator;
 
     public PublicController(
         ApplicationDbContext context,
         IPdfService pdfService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IMediator mediator)
     {
         _context = context;
         _pdfService = pdfService;
         _userManager = userManager;
+        _mediator = mediator;
     }
 
     /// <summary>
@@ -105,6 +111,35 @@ public class PublicController : ControllerBase
 
         var pdfBytes = await _pdfService.GenerateInvoicePdfAsync(invoice.Id, cancellationToken);
         return File(pdfBytes, "application/pdf", $"{invoice.InvoiceNumber}.pdf");
+    }
+
+    /// <summary>
+    /// Create a Stripe PaymentIntent for an invoice (no auth required)
+    /// </summary>
+    [HttpPost("invoices/{publicGuid:guid}/payment-intent")]
+    [ProducesResponseType(typeof(CreatePaymentIntentResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<CreatePaymentIntentResponse>> CreatePaymentIntent(
+        Guid publicGuid,
+        CancellationToken cancellationToken)
+    {
+        // Find invoice by public GUID
+        var invoice = await _context.Invoices
+            .IgnoreQueryFilters()
+            .Where(i => i.PublicGuid == publicGuid)
+            .Select(i => new { i.Id })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (invoice == null)
+        {
+            return NotFound();
+        }
+
+        var request = new CreatePaymentIntentRequest(invoice.Id);
+        var result = await _mediator.Send(new CreatePaymentIntentCommand(request), cancellationToken);
+
+        return Ok(result);
     }
 }
 

@@ -9,6 +9,7 @@ const navigation = [
   { name: 'Dashboard', href: '/dashboard' },
   { name: 'Clients', href: '/clients' },
   { name: 'Invoices', href: '/invoices' },
+  { name: 'Recurring', href: '/recurring' },
 ];
 
 export function Layout({ children }: LayoutProps) {

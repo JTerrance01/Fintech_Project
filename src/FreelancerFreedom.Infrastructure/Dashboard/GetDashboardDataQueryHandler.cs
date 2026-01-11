@@ -54,6 +54,20 @@ public class GetDashboardDataQueryHandler : IRequestHandler<GetDashboardDataQuer
         // Get client count
         var totalClients = await _context.Clients.CountAsync(cancellationToken);
 
+        // Calculate payment fees and net revenue
+        // All payments in the database are successful (recorded by webhook on success)
+        var paymentMetrics = await _context.Payments
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                TotalFees = g.Sum(p => p.StripeFee),
+                TotalGross = g.Sum(p => p.GrossAmount)
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var totalFees = paymentMetrics?.TotalFees ?? 0;
+        var netRevenue = (paymentMetrics?.TotalGross ?? 0) - totalFees;
+
         // Get recent invoices (top 5)
         var recentInvoices = invoices
             .OrderByDescending(i => i.CreatedAt)
@@ -77,7 +91,9 @@ public class GetDashboardDataQueryHandler : IRequestHandler<GetDashboardDataQuer
             TotalInvoices: invoices.Count,
             DraftInvoices: draftInvoices.Count,
             SentInvoices: sentInvoices.Count,
-            OverdueInvoices: overdueInvoices.Count);
+            OverdueInvoices: overdueInvoices.Count,
+            TotalFees: totalFees,
+            NetRevenue: netRevenue);
 
         return new DashboardDataDto(metrics, recentInvoices);
     }

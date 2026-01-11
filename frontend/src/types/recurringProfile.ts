@@ -1,0 +1,50 @@
+export type RecurringInterval = 'Weekly' | 'Monthly' | 'Annually';
+export type RecurringProfileStatus = 'Active' | 'Paused' | 'Ended';
+export type LastRunStatus = 'None' | 'Success' | 'Failed';
+
+export interface RecurringProfile {
+  id: string;
+  name: string;
+  description: string;
+  amount: number;
+  interval: RecurringInterval;
+  status: RecurringProfileStatus;
+  lastRunStatus: LastRunStatus;
+  startDate: string;
+  nextRunDate: string;
+  lastRunDate?: string;
+  endDate?: string;
+  lastRunError?: string;
+  clientId: string;
+  clientName: string;
+  monthlyAmount: number;
+  createdAt: string;
+}
+
+export interface RecurringProfileListResponse {
+  profiles: RecurringProfile[];
+  totalCount: number;
+}
+
+export interface CreateRecurringProfileRequest {
+  name: string;
+  description: string;
+  amount: number;
+  interval: RecurringInterval;
+  startDate: string;
+  endDate?: string;
+  clientId: string;
+}
+
+export interface UpdateRecurringProfileRequest {
+  name: string;
+  description: string;
+  amount: number;
+  interval: RecurringInterval;
+  endDate?: string;
+  clientId: string;
+}
+
+export interface UpdateRecurringProfileStatusRequest {
+  status: RecurringProfileStatus;
+}

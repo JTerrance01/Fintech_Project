@@ -13,6 +13,7 @@ import { Invoices } from './pages/Invoices';
 import { CreateInvoice } from './pages/CreateInvoice';
 import { EditInvoice } from './pages/EditInvoice';
 import { PublicInvoice } from './pages/PublicInvoice';
+import { RecurringProfiles } from './pages/RecurringProfiles';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -85,6 +86,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <EditInvoice />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/recurring"
+              element={
+                <ProtectedRoute>
+                  <RecurringProfiles />
                 </ProtectedRoute>
               }
             />
