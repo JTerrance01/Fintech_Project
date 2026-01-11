@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { timeEntriesService } from '../services/timeEntries';
+import { getErrorMessage } from '../services/api';
 import { invoiceKeys } from './useInvoices';
 import type {
   CreateTimeEntryRequest,
@@ -57,8 +58,8 @@ export function useCreateTimeEntry() {
       queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
       toast.success('Time entry created successfully');
     },
-    onError: () => {
-      toast.error('Failed to create time entry. Please try again.');
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to create time entry. Please try again.'));
     },
   });
 }
@@ -74,8 +75,8 @@ export function useUpdateTimeEntry() {
       queryClient.invalidateQueries({ queryKey: timeEntryKeys.detail(id) });
       toast.success('Time entry updated successfully');
     },
-    onError: () => {
-      toast.error('Failed to update time entry. Please try again.');
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to update time entry. Please try again.'));
     },
   });
 }
@@ -103,11 +104,11 @@ export function useDeleteTimeEntry() {
 
       return { previousData };
     },
-    onError: (_err, _id, context) => {
+    onError: (error, _id, context) => {
       if (context?.previousData) {
         queryClient.setQueryData(timeEntryKeys.list(), context.previousData);
       }
-      toast.error('Failed to delete time entry. Please try again.');
+      toast.error(getErrorMessage(error, 'Failed to delete time entry. Please try again.'));
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
@@ -128,8 +129,8 @@ export function useStartTimer() {
       queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
       toast.success('Timer started');
     },
-    onError: () => {
-      toast.error('Failed to start timer. Please try again.');
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to start timer. Please try again.'));
     },
   });
 }
@@ -145,8 +146,8 @@ export function useStopTimer() {
       queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
       toast.success('Timer stopped and time entry saved');
     },
-    onError: () => {
-      toast.error('Failed to stop timer. Please try again.');
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to stop timer. Please try again.'));
     },
   });
 }
@@ -162,8 +163,8 @@ export function useConvertToInvoice() {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.lists() });
       toast.success('Invoice created from time entries');
     },
-    onError: () => {
-      toast.error('Failed to create invoice. Please try again.');
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to create invoice. Please try again.'));
     },
   });
 }

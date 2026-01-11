@@ -7,6 +7,7 @@ import type {
   StartTimerRequest,
   StopTimerRequest,
   ConvertToInvoiceRequest,
+  StartTimerResponse,
 } from '../types/timeEntry';
 import type { Invoice } from '../types/invoice';
 
@@ -50,8 +51,8 @@ export const timeEntriesService = {
     await api.delete(`/timeentries/${id}`);
   },
 
-  async startTimer(data: StartTimerRequest): Promise<TimeEntry> {
-    const response = await api.post<TimeEntry>('/timeentries/start', data);
+  async startTimer(data: StartTimerRequest): Promise<StartTimerResponse> {
+    const response = await api.post<StartTimerResponse>('/timeentries/start', data);
     return response.data;
   },
 

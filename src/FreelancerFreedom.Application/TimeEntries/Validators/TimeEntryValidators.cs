@@ -35,10 +35,12 @@ public class UpdateTimeEntryRequestValidator : AbstractValidator<UpdateTimeEntry
             .NotEmpty().WithMessage("Client is required");
 
         RuleFor(x => x.StartTime)
-            .NotEmpty().WithMessage("Start time is required");
+            .NotEmpty().WithMessage("Start time is required")
+            .LessThanOrEqualTo(DateTime.UtcNow.AddMinutes(5)).WithMessage("Start time cannot be in the future");
 
         RuleFor(x => x.EndTime)
             .GreaterThan(x => x.StartTime).WithMessage("End time must be after start time")
+            .LessThanOrEqualTo(DateTime.UtcNow.AddMinutes(5)).WithMessage("End time cannot be in the future")
             .When(x => x.EndTime.HasValue);
 
         RuleFor(x => x.Description)

@@ -49,7 +49,8 @@ public class GetTimeEntriesQueryHandler : IRequestHandler<GetTimeEntriesQuery, T
                 t.ClientId,
                 t.Client.Name,
                 t.EndTime.HasValue ? (t.EndTime.Value - t.StartTime).TotalHours : null,
-                t.EndTime.HasValue ? (decimal)(t.EndTime.Value - t.StartTime).TotalHours * t.HourlyRate : null))
+                t.EndTime.HasValue ? (decimal)(t.EndTime.Value - t.StartTime).TotalHours * t.HourlyRate : null,
+                t.EndTime.HasValue && string.IsNullOrWhiteSpace(t.Description) && !t.IsBilled))
             .ToListAsync(cancellationToken);
 
         // Calculate totals for unbilled entries
@@ -87,6 +88,10 @@ public class GetTimeEntryByIdQueryHandler : IRequestHandler<GetTimeEntryByIdQuer
 
     private static TimeEntryDto MapToDto(TimeEntry timeEntry)
     {
+        var needsDescription = timeEntry.EndTime.HasValue
+            && string.IsNullOrWhiteSpace(timeEntry.Description)
+            && !timeEntry.IsBilled;
+
         return new TimeEntryDto(
             timeEntry.Id,
             timeEntry.StartTime,
@@ -98,7 +103,8 @@ public class GetTimeEntryByIdQueryHandler : IRequestHandler<GetTimeEntryByIdQuer
             timeEntry.Client.Name,
             timeEntry.TotalHours.HasValue ? (double)timeEntry.TotalHours.Value : null,
             timeEntry.TotalAmount,
-            timeEntry.CreatedAt);
+            timeEntry.CreatedAt,
+            needsDescription);
     }
 }
 
@@ -288,7 +294,7 @@ public class DeleteTimeEntryCommandHandler : IRequestHandler<DeleteTimeEntryComm
     }
 }
 
-public class StartTimerCommandHandler : IRequestHandler<StartTimerCommand, TimeEntryDto>
+public class StartTimerCommandHandler : IRequestHandler<StartTimerCommand, StartTimerResponse>
 {
     private readonly ApplicationDbContext _context;
     private readonly ICurrentTenantService _tenantService;
@@ -299,7 +305,7 @@ public class StartTimerCommandHandler : IRequestHandler<StartTimerCommand, TimeE
         _tenantService = tenantService;
     }
 
-    public async Task<TimeEntryDto> Handle(StartTimerCommand command, CancellationToken cancellationToken)
+    public async Task<StartTimerResponse> Handle(StartTimerCommand command, CancellationToken cancellationToken)
     {
         var tenantId = _tenantService.TenantId
             ?? throw new UnauthorizedAccessException("Tenant context not established");
@@ -311,16 +317,35 @@ public class StartTimerCommandHandler : IRequestHandler<StartTimerCommand, TimeE
             .FirstOrDefaultAsync(c => c.Id == request.ClientId, cancellationToken)
             ?? throw new NotFoundException("Client", request.ClientId);
 
-        // Stop any existing active timers (auto-stop behavior)
-        var activeTimers = await _context.TimeEntries
+        // Stop any existing active timer (auto-stop behavior)
+        var activeTimer = await _context.TimeEntries
+            .Include(t => t.Client)
             .Where(t => t.EndTime == null)
-            .ToListAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
 
-        foreach (var activeTimer in activeTimers)
+        TimeEntryDto? autoStoppedTimerDto = null;
+
+        if (activeTimer != null)
         {
             activeTimer.EndTime = DateTime.UtcNow;
             activeTimer.UpdatedAt = DateTime.UtcNow;
-            // Note: Description remains empty if timer was auto-stopped
+
+            // Mark as needing description if empty
+            var needsDescription = string.IsNullOrWhiteSpace(activeTimer.Description);
+
+            autoStoppedTimerDto = new TimeEntryDto(
+                activeTimer.Id,
+                activeTimer.StartTime,
+                activeTimer.EndTime,
+                activeTimer.Description,
+                activeTimer.IsBilled,
+                activeTimer.HourlyRate,
+                activeTimer.ClientId,
+                activeTimer.Client.Name,
+                activeTimer.TotalHours.HasValue ? (double)activeTimer.TotalHours.Value : null,
+                activeTimer.TotalAmount,
+                activeTimer.CreatedAt,
+                needsDescription);
         }
 
         // Create new timer
@@ -341,7 +366,7 @@ public class StartTimerCommandHandler : IRequestHandler<StartTimerCommand, TimeE
 
         timeEntry.Client = client;
 
-        return new TimeEntryDto(
+        var newTimerDto = new TimeEntryDto(
             timeEntry.Id,
             timeEntry.StartTime,
             timeEntry.EndTime,
@@ -353,6 +378,8 @@ public class StartTimerCommandHandler : IRequestHandler<StartTimerCommand, TimeE
             null,
             null,
             timeEntry.CreatedAt);
+
+        return new StartTimerResponse(newTimerDto, autoStoppedTimerDto);
     }
 }
 
@@ -447,6 +474,13 @@ public class ConvertTimeEntriesToInvoiceCommandHandler : IRequestHandler<Convert
             throw new DomainException("Cannot convert time entries with running timers. Please stop all timers first.");
         }
 
+        // Validate all entries have descriptions
+        var entriesWithoutDescription = timeEntries.Where(t => string.IsNullOrWhiteSpace(t.Description)).ToList();
+        if (entriesWithoutDescription.Any())
+        {
+            throw new DomainException("All time entries must have descriptions before converting to invoice. Please add descriptions to all entries.");
+        }
+
         // Validate all entries belong to the same client
         var clientIds = timeEntries.Select(t => t.ClientId).Distinct().ToList();
         if (clientIds.Count > 1)
@@ -457,48 +491,80 @@ public class ConvertTimeEntriesToInvoiceCommandHandler : IRequestHandler<Convert
         var clientId = clientIds.First();
         var client = timeEntries.First().Client;
 
-        // Generate invoice number
-        var invoiceNumber = await GenerateInvoiceNumber(tenantId, cancellationToken);
-
-        // Create invoice
-        var invoice = new Invoice
+        // Retry loop to handle concurrent invoice creation (unique constraint on TenantId+InvoiceNumber)
+        const int maxRetries = 3;
+        for (int attempt = 0; attempt < maxRetries; attempt++)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            InvoiceNumber = invoiceNumber,
-            Status = InvoiceStatus.Draft,
-            ClientId = clientId,
-            IssueDate = request.IssueDate,
-            DueDate = request.DueDate,
-            Notes = request.Notes,
-            TaxRate = request.TaxRate
-        };
-
-        // Create line items from time entries
-        foreach (var timeEntry in timeEntries)
-        {
-            var hours = timeEntry.TotalHours ?? 0;
-            invoice.LineItems.Add(new InvoiceLineItem
+            try
             {
-                Id = Guid.NewGuid(),
-                InvoiceId = invoice.Id,
-                Description = $"{timeEntry.Description} ({timeEntry.StartTime:MMM dd} - {Math.Round((double)hours, 2)} hrs)",
-                Quantity = Math.Round(hours, 2),
-                Rate = timeEntry.HourlyRate
-            });
+                // Generate invoice number inside retry loop
+                var invoiceNumber = await GenerateInvoiceNumber(tenantId, cancellationToken);
 
-            // Mark time entry as billed
-            timeEntry.IsBilled = true;
-            timeEntry.UpdatedAt = DateTime.UtcNow;
+                // Create invoice
+                var invoice = new Invoice
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    InvoiceNumber = invoiceNumber,
+                    Status = InvoiceStatus.Draft,
+                    ClientId = clientId,
+                    IssueDate = request.IssueDate,
+                    DueDate = request.DueDate,
+                    Notes = request.Notes,
+                    TaxRate = request.TaxRate
+                };
+
+                // Create line items from time entries
+                foreach (var timeEntry in timeEntries)
+                {
+                    var hours = timeEntry.TotalHours ?? 0;
+                    invoice.LineItems.Add(new InvoiceLineItem
+                    {
+                        Id = Guid.NewGuid(),
+                        InvoiceId = invoice.Id,
+                        Description = $"{timeEntry.Description} ({timeEntry.StartTime:MMM dd} - {Math.Round((double)hours, 2)} hrs)",
+                        Quantity = Math.Round(hours, 2),
+                        Rate = timeEntry.HourlyRate
+                    });
+
+                    // Mark time entry as billed
+                    timeEntry.IsBilled = true;
+                    timeEntry.UpdatedAt = DateTime.UtcNow;
+                }
+
+                _context.Invoices.Add(invoice);
+                await _context.SaveChangesAsync(cancellationToken);
+
+                // Load client for response
+                invoice.Client = client;
+
+                return MapToInvoiceDto(invoice);
+            }
+            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex) && attempt < maxRetries - 1)
+            {
+                // Clear the change tracker to remove the failed entity
+                _context.ChangeTracker.Clear();
+
+                // Re-fetch time entries since change tracker was cleared
+                timeEntries = await _context.TimeEntries
+                    .Include(t => t.Client)
+                    .Where(t => request.TimeEntryIds.Contains(t.Id))
+                    .ToListAsync(cancellationToken);
+
+                // Retry with a new invoice number
+                continue;
+            }
         }
 
-        _context.Invoices.Add(invoice);
-        await _context.SaveChangesAsync(cancellationToken);
+        throw new DomainException("Failed to generate unique invoice number. Please try again.");
+    }
 
-        // Load client for response
-        invoice.Client = client;
-
-        return MapToInvoiceDto(invoice);
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    {
+        var message = ex.InnerException?.Message ?? ex.Message;
+        return message.Contains("unique", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("23505"); // PostgreSQL unique violation code
     }
 
     private async Task<string> GenerateInvoiceNumber(Guid tenantId, CancellationToken cancellationToken)

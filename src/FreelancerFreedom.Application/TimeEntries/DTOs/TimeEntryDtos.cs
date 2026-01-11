@@ -11,7 +11,8 @@ public record TimeEntryDto(
     string ClientName,
     double? DurationHours,
     decimal? TotalAmount,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    bool NeedsDescription = false);
 
 public record TimeEntrySummaryDto(
     Guid Id,
@@ -23,7 +24,8 @@ public record TimeEntrySummaryDto(
     Guid ClientId,
     string ClientName,
     double? DurationHours,
-    decimal? TotalAmount);
+    decimal? TotalAmount,
+    bool NeedsDescription = false);
 
 public record CreateTimeEntryRequest(
     Guid ClientId,
@@ -58,3 +60,8 @@ public record ConvertToInvoiceRequest(
     DateTime? DueDate,
     string? Notes,
     decimal TaxRate);
+
+// Response for StartTimer that includes auto-stopped timer info
+public record StartTimerResponse(
+    TimeEntryDto NewTimer,
+    TimeEntryDto? AutoStoppedTimer);

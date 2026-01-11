@@ -10,6 +10,7 @@ export interface TimeEntry {
   durationHours?: number;
   totalAmount?: number;
   createdAt: string;
+  needsDescription?: boolean;
 }
 
 export interface TimeEntrySummary {
@@ -23,6 +24,12 @@ export interface TimeEntrySummary {
   clientName: string;
   durationHours?: number;
   totalAmount?: number;
+  needsDescription?: boolean;
+}
+
+export interface StartTimerResponse {
+  newTimer: TimeEntry;
+  autoStoppedTimer?: TimeEntry;
 }
 
 export interface CreateTimeEntryRequest {

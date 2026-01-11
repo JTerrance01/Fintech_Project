@@ -118,14 +118,14 @@ public class TimeEntriesController : ControllerBase
     /// Start a new timer for a client (auto-stops any running timer)
     /// </summary>
     [HttpPost("start")]
-    [ProducesResponseType(typeof(TimeEntryDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(StartTimerResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<TimeEntryDto>> StartTimer(
+    public async Task<ActionResult<StartTimerResponse>> StartTimer(
         [FromBody] StartTimerRequest request,
         CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new StartTimerCommand(request), cancellationToken);
-        return CreatedAtAction(nameof(GetTimeEntry), new { id = result.Id }, result);
+        return CreatedAtAction(nameof(GetTimeEntry), new { id = result.NewTimer.Id }, result);
     }
 
     /// <summary>

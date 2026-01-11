@@ -9,16 +9,19 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { timeEntriesService } from '../services/timeEntries';
 import { timeEntryKeys } from '../hooks/useTimeEntries';
-import type { TimeEntry, StartTimerRequest, StopTimerRequest } from '../types/timeEntry';
+import type { TimeEntry, StartTimerRequest, StopTimerRequest, StartTimerResponse } from '../types/timeEntry';
 
 interface TimerContextType {
   activeTimer: TimeEntry | null;
   isRunning: boolean;
   elapsedSeconds: number;
   isLoading: boolean;
-  startTimer: (request: StartTimerRequest) => Promise<void>;
+  isStale: boolean;
+  autoStoppedTimer: TimeEntry | null;
+  startTimer: (request: StartTimerRequest) => Promise<StartTimerResponse>;
   stopTimer: (description: string) => Promise<void>;
   refreshTimer: () => Promise<void>;
+  clearAutoStoppedTimer: () => void;
 }
 
 const TimerContext = createContext<TimerContextType | undefined>(undefined);
@@ -30,6 +33,8 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const [activeTimer, setActiveTimer] = useState<TimeEntry | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [isStale, setIsStale] = useState(false);
+  const [autoStoppedTimer, setAutoStoppedTimer] = useState<TimeEntry | null>(null);
 
   // Calculate elapsed seconds from start time
   const calculateElapsed = useCallback((startTime: string): number => {
@@ -43,6 +48,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     try {
       const timer = await timeEntriesService.getActiveTimer();
       setActiveTimer(timer);
+      setIsStale(false);
 
       if (timer) {
         setElapsedSeconds(calculateElapsed(timer.startTime));
@@ -52,13 +58,14 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(TIMER_STORAGE_KEY);
       }
     } catch {
-      // If fetch fails, try to restore from localStorage
+      // If fetch fails, try to restore from localStorage and mark as stale
       const stored = localStorage.getItem(TIMER_STORAGE_KEY);
       if (stored) {
         try {
           const timer = JSON.parse(stored) as TimeEntry;
           setActiveTimer(timer);
           setElapsedSeconds(calculateElapsed(timer.startTime));
+          setIsStale(true); // Mark data as potentially stale
         } catch {
           localStorage.removeItem(TIMER_STORAGE_KEY);
         }
@@ -104,39 +111,45 @@ export function TimerProvider({ children }: { children: ReactNode }) {
 
   // Start a new timer
   const startTimer = useCallback(
-    async (request: StartTimerRequest) => {
-      try {
-        const timer = await timeEntriesService.startTimer(request);
-        setActiveTimer(timer);
-        setElapsedSeconds(0);
-        localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timer));
+    async (request: StartTimerRequest): Promise<StartTimerResponse> => {
+      const response = await timeEntriesService.startTimer(request);
+      setActiveTimer(response.newTimer);
+      setElapsedSeconds(0);
+      setIsStale(false);
+      localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(response.newTimer));
 
-        // Invalidate queries to refresh time entries list
-        queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
-      } catch (error) {
-        throw error;
+      // If there was an auto-stopped timer that needs description, store it
+      if (response.autoStoppedTimer?.needsDescription) {
+        setAutoStoppedTimer(response.autoStoppedTimer);
       }
+
+      // Invalidate queries to refresh time entries list
+      queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
+
+      return response;
     },
     [queryClient]
   );
+
+  // Clear the auto-stopped timer (after user dismisses or adds description)
+  const clearAutoStoppedTimer = useCallback(() => {
+    setAutoStoppedTimer(null);
+  }, []);
 
   // Stop the current timer
   const stopTimer = useCallback(
     async (description: string) => {
       if (!activeTimer) return;
 
-      try {
-        const request: StopTimerRequest = { description };
-        await timeEntriesService.stopTimer(activeTimer.id, request);
-        setActiveTimer(null);
-        setElapsedSeconds(0);
-        localStorage.removeItem(TIMER_STORAGE_KEY);
+      const request: StopTimerRequest = { description };
+      await timeEntriesService.stopTimer(activeTimer.id, request);
+      setActiveTimer(null);
+      setElapsedSeconds(0);
+      setIsStale(false);
+      localStorage.removeItem(TIMER_STORAGE_KEY);
 
-        // Invalidate queries to refresh time entries list
-        queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
-      } catch (error) {
-        throw error;
-      }
+      // Invalidate queries to refresh time entries list
+      queryClient.invalidateQueries({ queryKey: timeEntryKeys.lists() });
     },
     [activeTimer, queryClient]
   );
@@ -153,9 +166,12 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         isRunning: !!activeTimer,
         elapsedSeconds,
         isLoading,
+        isStale,
+        autoStoppedTimer,
         startTimer,
         stopTimer,
         refreshTimer,
+        clearAutoStoppedTimer,
       }}
     >
       {children}

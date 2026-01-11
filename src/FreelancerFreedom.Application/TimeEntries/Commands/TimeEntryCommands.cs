@@ -15,7 +15,7 @@ public record UpdateTimeEntryCommand(Guid Id, UpdateTimeEntryRequest Request) : 
 public record DeleteTimeEntryCommand(Guid Id) : IRequest<bool>;
 
 // Timer-specific commands
-public record StartTimerCommand(StartTimerRequest Request) : IRequest<TimeEntryDto>;
+public record StartTimerCommand(StartTimerRequest Request) : IRequest<StartTimerResponse>;
 public record StopTimerCommand(Guid Id, StopTimerRequest Request) : IRequest<TimeEntryDto>;
 
 // Convert to invoice
