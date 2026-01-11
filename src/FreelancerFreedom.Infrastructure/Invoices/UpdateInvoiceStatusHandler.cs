@@ -82,6 +82,7 @@ public class UpdateInvoiceStatusHandler : IRequestHandler<UpdateInvoiceStatusCom
 
         return new InvoiceDto(
             invoice.Id,
+            invoice.PublicGuid,
             invoice.InvoiceNumber,
             invoice.Status,
             invoice.IssueDate,

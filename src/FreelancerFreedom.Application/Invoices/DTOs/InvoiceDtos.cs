@@ -4,6 +4,7 @@ namespace FreelancerFreedom.Application.Invoices.DTOs;
 
 public record InvoiceDto(
     Guid Id,
+    Guid PublicGuid,
     string InvoiceNumber,
     InvoiceStatus Status,
     DateTime IssueDate,

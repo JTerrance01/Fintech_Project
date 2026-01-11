@@ -1,8 +1,10 @@
 using FreelancerFreedom.Core.Interfaces;
 using FreelancerFreedom.Infrastructure.Data;
 using FreelancerFreedom.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace FreelancerFreedom.API.Controllers;
@@ -11,6 +13,8 @@ namespace FreelancerFreedom.API.Controllers;
 /// Public endpoints that don't require authentication.
 /// Used for guest access to view and pay invoices.
 /// </summary>
+[AllowAnonymous]
+[EnableRateLimiting("PublicEndpoints")]
 [ApiController]
 [Route("api/[controller]")]
 public class PublicController : ControllerBase
@@ -83,6 +87,7 @@ public class PublicController : ControllerBase
     /// Download invoice PDF by public GUID (no auth required)
     /// </summary>
     [HttpGet("invoices/{publicGuid:guid}/pdf")]
+    [EnableRateLimiting("PdfGeneration")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPublicInvoicePdf(

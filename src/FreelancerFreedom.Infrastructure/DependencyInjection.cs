@@ -1,3 +1,4 @@
+using FreelancerFreedom.Application.Common;
 using FreelancerFreedom.Application.Common.Interfaces;
 using FreelancerFreedom.Core.Interfaces;
 using FreelancerFreedom.Infrastructure.Data;
@@ -41,6 +42,9 @@ public static class DependencyInjection
         services.AddScoped<ICurrentTenantService, CurrentTenantService>();
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IPdfService, InvoicePdfService>();
+
+        // App settings
+        services.Configure<AppSettings>(configuration.GetSection("App"));
 
         // Email service - use DevEmailService in development, EmailService in production
         services.Configure<EmailSettings>(configuration.GetSection("Email"));

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using FreelancerFreedom.API.Middleware;
 using FreelancerFreedom.Application;
 using FreelancerFreedom.Infrastructure;
@@ -6,6 +7,7 @@ using FreelancerFreedom.Infrastructure.Data;
 using FreelancerFreedom.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -60,6 +62,30 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Rate Limiting for public endpoints
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Policy for public endpoints - more restrictive
+    options.AddFixedWindowLimiter("PublicEndpoints", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 10;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiterOptions.QueueLimit = 2;
+    });
+
+    // Policy for PDF generation - very restrictive due to resource usage
+    options.AddFixedWindowLimiter("PdfGeneration", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 5;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiterOptions.QueueLimit = 1;
+    });
+});
+
 // Swagger/OpenAPI
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -88,6 +114,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors("AllowFrontend");
+
+app.UseRateLimiter();
 
 app.UseExceptionMiddleware();
 

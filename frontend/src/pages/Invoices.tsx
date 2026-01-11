@@ -50,8 +50,17 @@ export function Invoices() {
     }
   };
 
-  const handleDownloadPdf = (invoice: InvoiceSummary) => {
-    window.open(invoicesService.getInvoicePdfUrl(invoice.id), '_blank');
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleDownloadPdf = async (invoice: InvoiceSummary) => {
+    setDownloadingId(invoice.id);
+    try {
+      await invoicesService.downloadInvoicePdf(invoice.id);
+    } catch {
+      toast.error('Failed to download PDF. Please try again.');
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   const handleMarkAsPaid = async (invoice: InvoiceSummary) => {
@@ -210,10 +219,11 @@ export function Invoices() {
                       <>
                         <button
                           onClick={() => handleDownloadPdf(invoice)}
-                          className="text-gray-600 hover:text-gray-900"
+                          disabled={downloadingId === invoice.id}
+                          className="text-gray-600 hover:text-gray-900 disabled:opacity-50"
                           title="Download PDF"
                         >
-                          PDF
+                          {downloadingId === invoice.id ? '...' : 'PDF'}
                         </button>
                         <button
                           onClick={() => handleMarkAsPaid(invoice)}
@@ -228,10 +238,11 @@ export function Invoices() {
                       <>
                         <button
                           onClick={() => handleDownloadPdf(invoice)}
-                          className="text-gray-600 hover:text-gray-900"
+                          disabled={downloadingId === invoice.id}
+                          className="text-gray-600 hover:text-gray-900 disabled:opacity-50"
                           title="Download PDF"
                         >
-                          PDF
+                          {downloadingId === invoice.id ? '...' : 'PDF'}
                         </button>
                         <span className="text-green-600 text-xs">Paid</span>
                       </>

@@ -1,3 +1,5 @@
+using System.Web;
+using FreelancerFreedom.Application.Common;
 using FreelancerFreedom.Application.Invoices.Commands;
 using FreelancerFreedom.Application.Invoices.DTOs;
 using FreelancerFreedom.Core.Entities;
@@ -7,6 +9,7 @@ using FreelancerFreedom.Core.Interfaces;
 using FreelancerFreedom.Infrastructure.Data;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FreelancerFreedom.Infrastructure.Invoices;
 
@@ -73,6 +76,7 @@ public class GetInvoiceByIdQueryHandler : IRequestHandler<GetInvoiceByIdQuery, I
 
         return new InvoiceDto(
             invoice.Id,
+            invoice.PublicGuid,
             invoice.InvoiceNumber,
             invoice.Status,
             invoice.IssueDate,
@@ -210,6 +214,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
 
         return new InvoiceDto(
             invoice.Id,
+            invoice.PublicGuid,
             invoice.InvoiceNumber,
             invoice.Status,
             invoice.IssueDate,
@@ -320,6 +325,7 @@ public class UpdateInvoiceCommandHandler : IRequestHandler<UpdateInvoiceCommand,
 
         return new InvoiceDto(
             invoice.Id,
+            invoice.PublicGuid,
             invoice.InvoiceNumber,
             invoice.Status,
             invoice.IssueDate,
@@ -374,15 +380,18 @@ public class SendInvoiceCommandHandler : IRequestHandler<SendInvoiceCommand, Inv
     private readonly ApplicationDbContext _context;
     private readonly IPdfService _pdfService;
     private readonly IEmailService _emailService;
+    private readonly AppSettings _appSettings;
 
     public SendInvoiceCommandHandler(
         ApplicationDbContext context,
         IPdfService pdfService,
-        IEmailService emailService)
+        IEmailService emailService,
+        IOptions<AppSettings> appSettings)
     {
         _context = context;
         _pdfService = pdfService;
         _emailService = emailService;
+        _appSettings = appSettings.Value;
     }
 
     public async Task<InvoiceDto> Handle(SendInvoiceCommand command, CancellationToken cancellationToken)
@@ -402,16 +411,20 @@ public class SendInvoiceCommandHandler : IRequestHandler<SendInvoiceCommand, Inv
         // Generate PDF
         var pdfBytes = await _pdfService.GenerateInvoicePdfAsync(invoice.Id, cancellationToken);
 
-        // Generate public link
-        var publicLink = $"/pay/{invoice.PublicGuid}";
+        // Generate public link (full URL)
+        var publicLink = $"{_appSettings.FrontendUrl}/pay/{invoice.PublicGuid}";
+
+        // HTML encode user-supplied values to prevent XSS
+        var encodedClientName = HttpUtility.HtmlEncode(invoice.Client.Name);
+        var encodedInvoiceNumber = HttpUtility.HtmlEncode(invoice.InvoiceNumber);
 
         // Compose email
         var subject = $"Invoice {invoice.InvoiceNumber} from Freelancer Freedom";
         var htmlBody = $@"
             <html>
             <body style='font-family: Arial, sans-serif;'>
-                <h2>Invoice {invoice.InvoiceNumber}</h2>
-                <p>Dear {invoice.Client.Name},</p>
+                <h2>Invoice {encodedInvoiceNumber}</h2>
+                <p>Dear {encodedClientName},</p>
                 <p>Please find attached your invoice for <strong>{invoice.Total:C}</strong>.</p>
                 <p>
                     <strong>Issue Date:</strong> {invoice.IssueDate:MMMM dd, yyyy}<br/>
@@ -451,6 +464,7 @@ public class SendInvoiceCommandHandler : IRequestHandler<SendInvoiceCommand, Inv
 
         return new InvoiceDto(
             invoice.Id,
+            invoice.PublicGuid,
             invoice.InvoiceNumber,
             invoice.Status,
             invoice.IssueDate,

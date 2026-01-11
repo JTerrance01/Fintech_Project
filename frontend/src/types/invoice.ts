@@ -10,6 +10,7 @@ export interface InvoiceLineItem {
 
 export interface Invoice {
   id: string;
+  publicGuid: string;
   invoiceNumber: string;
   status: InvoiceStatus;
   issueDate: string;
