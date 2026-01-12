@@ -22,6 +22,7 @@ public class GetClientsQueryHandler : IRequestHandler<GetClientsQuery, ClientLis
     {
         var clients = await _context.Clients
             .Include(c => c.Invoices)
+                .ThenInclude(i => i.LineItems)
             .OrderBy(c => c.Name)
             .Select(c => new ClientDto(
                 c.Id,
@@ -32,7 +33,7 @@ public class GetClientsQueryHandler : IRequestHandler<GetClientsQuery, ClientLis
                 c.Company,
                 c.CreatedAt,
                 c.Invoices.Count,
-                c.Invoices.Sum(i => i.Total)))
+                c.Invoices.Sum(i => i.LineItems.Sum(li => li.Quantity * li.Rate) * (1 + i.TaxRate))))
             .ToListAsync(cancellationToken);
 
         return new ClientListResponse(clients, clients.Count);
@@ -52,6 +53,7 @@ public class GetClientByIdQueryHandler : IRequestHandler<GetClientByIdQuery, Cli
     {
         var client = await _context.Clients
             .Include(c => c.Invoices)
+                .ThenInclude(i => i.LineItems)
             .Where(c => c.Id == request.Id)
             .Select(c => new ClientDto(
                 c.Id,
@@ -62,7 +64,7 @@ public class GetClientByIdQueryHandler : IRequestHandler<GetClientByIdQuery, Cli
                 c.Company,
                 c.CreatedAt,
                 c.Invoices.Count,
-                c.Invoices.Sum(i => i.Total)))
+                c.Invoices.Sum(i => i.LineItems.Sum(li => li.Quantity * li.Rate) * (1 + i.TaxRate))))
             .FirstOrDefaultAsync(cancellationToken);
 
         return client;
@@ -127,6 +129,7 @@ public class UpdateClientCommandHandler : IRequestHandler<UpdateClientCommand, C
     {
         var client = await _context.Clients
             .Include(c => c.Invoices)
+                .ThenInclude(i => i.LineItems)
             .FirstOrDefaultAsync(c => c.Id == command.Id, cancellationToken);
 
         if (client == null)
