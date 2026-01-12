@@ -219,7 +219,9 @@ export function RecurringProfiles() {
                       {formatCurrency(profile.amount)}
                     </div>
                     <div className="text-xs text-gray-500">
-                      {formatCurrency(profile.monthlyAmount)}/mo
+                      {profile.interval === 'Weekly' && `${formatCurrency(profile.amount * 4.33)}/mo`}
+                      {profile.interval === 'Monthly' && `${formatCurrency(profile.amount)}/mo`}
+                      {profile.interval === 'Annually' && `${formatCurrency(profile.amount / 12)}/mo`}
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
@@ -236,11 +238,13 @@ export function RecurringProfiles() {
                     {profile.lastRunDate ? (
                       <div>
                         <div className="text-sm text-gray-900">{formatDate(profile.lastRunDate)}</div>
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${getLastRunStatusBadgeClass(profile.lastRunStatus)}`}
-                        >
-                          {profile.lastRunStatus}
-                        </span>
+                        {profile.lastRunStatus && (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${getLastRunStatusBadgeClass(profile.lastRunStatus)}`}
+                          >
+                            {profile.lastRunStatus}
+                          </span>
+                        )}
                         {profile.lastRunError && (
                           <div className="text-xs text-red-500 mt-1" title={profile.lastRunError}>
                             Error

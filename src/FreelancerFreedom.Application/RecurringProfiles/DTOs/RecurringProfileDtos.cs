@@ -23,10 +23,13 @@ public record RecurringProfileDto(
 public record RecurringProfileSummaryDto(
     Guid Id,
     string Name,
+    string Description,
     decimal Amount,
     RecurringInterval Interval,
     RecurringProfileStatus Status,
+    DateTime StartDate,
     DateTime NextRunDate,
+    DateTime? EndDate,
     Guid ClientId,
     string ClientName);
 

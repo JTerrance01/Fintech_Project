@@ -9,16 +9,17 @@ export interface RecurringProfile {
   amount: number;
   interval: RecurringInterval;
   status: RecurringProfileStatus;
-  lastRunStatus: LastRunStatus;
   startDate: string;
   nextRunDate: string;
-  lastRunDate?: string;
   endDate?: string;
-  lastRunError?: string;
   clientId: string;
   clientName: string;
-  monthlyAmount: number;
-  createdAt: string;
+  // Optional fields - only present in full profile responses, not list responses
+  lastRunStatus?: LastRunStatus;
+  lastRunDate?: string;
+  lastRunError?: string;
+  monthlyAmount?: number;
+  createdAt?: string;
 }
 
 export interface RecurringProfileListResponse {

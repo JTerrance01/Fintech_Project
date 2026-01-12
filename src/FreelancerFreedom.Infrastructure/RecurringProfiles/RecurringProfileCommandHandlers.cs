@@ -35,10 +35,13 @@ public class GetRecurringProfilesQueryHandler : IRequestHandler<GetRecurringProf
             .Select(r => new RecurringProfileSummaryDto(
                 r.Id,
                 r.Name,
+                r.Description,
                 r.Amount,
                 r.Interval,
                 r.Status,
+                r.StartDate,
                 r.NextRunDate,
+                r.EndDate,
                 r.ClientId,
                 r.Client.Name))
             .ToListAsync(cancellationToken);
